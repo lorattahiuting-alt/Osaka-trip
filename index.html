@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>北海道自駕之旅</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.0/Sortable.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;700&display=swap');
+        body { font-family: 'Noto Sans TC', sans-serif; background-color: #f0f7ff; color: #2c3e50; }
+        .hokkaido-blue { background-color: #0056b3; }
+        .glass-nav { background: rgba(255, 255, 255, 0.8); backdrop-filter: blur(10px); }
+        .hide-scrollbar::-webkit-scrollbar { display: none; }
+        .card-shadow { box-shadow: 0 4px 20px rgba(0, 86, 179, 0.08); }
+        .banner-mask { border-radius: 30px 30px 0 0; margin-top: -30px; }
+    </style>
+</head>
+<body>
+    <div id="app" class="max-w-md mx-auto min-h-screen relative pb-24 shadow-2xl bg-[#f0f7ff]">
+        
+        <header class="relative h-[250px] w-full overflow-hidden">
+            <img src="XXX" alt="Banner" class="w-full h-full object-cover">
+            
+            <div class="absolute bottom-12 right-4 flex space-x-2">
+                <button v-for="tab in tabs" :key="tab.id" @click="currentTab = tab.id"
+                    :class="['p-3 rounded-full transition-all shadow-lg', currentTab === tab.id ? 'bg-blue-600 text-white' : 'bg-white text-blue-600']">
+                    <i :data-lucide="tab.icon" class="w-5 h-5"></i>
+                </button>
+            </div>
+        </header>
+
+        <main class="bg-white banner-mask min-h-[500px] px-4 pt-6 relative z-10">
+            
+            <section v-if="currentTab === 'itinerary'">
+                <div class="flex space-x-4 overflow-x-auto hide-scrollbar mb-6 pb-2">
+                    <div v-for="d in dates" :key="d.date" @click="selectedDate = d.date"
+                        :class="['flex flex-col items-center min-w-[60px] p-2 rounded-2xl transition-all', selectedDate === d.date ? 'bg-blue-600 text-white' : 'bg-blue-50 text-blue-400']">
+                        <span class="text-xs font-bold">{{ d.day }}</span>
+                        <span class="text-xl font-bold">{{ d.date }}</span>
+                    </div>
+                </div>
+
+                <div class="bg-blue-50 rounded-2xl p-4 mb-6 flex items-center justify-between border border-blue-100">
+                    <div class="flex items-center">
+                        <i data-lucide="cloud-snow" class="text-blue-500 w-8 h-8 mr-3"></i>
+                        <div>
+                            <p class="text-sm text-blue-800 font-medium">札幌今日天氣</p>
+                            <p class="text-xs text-blue-400">體感溫度 -2°C</p>
+                        </div>
+                    </div>
+                    <span class="text-2xl font-bold text-blue-600">-5°C</span>
+                </div>
+
+                <div id="sortable-list" class="space-y-4">
+                    <div v-for="(item, index) in filteredSchedule" :key="item.id" class="relative">
+                        <div v-if="index > 0" class="flex items-center ml-8 my-2 text-xs text-blue-400 font-medium">
+                            <i :data-lucide="item.transportMode === 'car' ? 'car' : 'bus'" class="w-3 h-3 mr-1"></i>
+                            {{ item.travelTime }} min
+                        </div>
+
+                        <div class="bg-white p-4 rounded-2xl card-shadow border border-blue-50" @click="openGoogleMap(item.address)">
+                            <div class="flex justify-between items-start mb-2">
+                                <span class="px-2 py-1 rounded-lg text-[10px] bg-blue-100 text-blue-600">{{ item.type }}</span>
+                                <i data-lucide="navigation" class="w-4 h-4 text-blue-300"></i>
+                            </div>
+                            <h3 class="font-bold text-gray-800">{{ item.name }}</h3>
+                            <p class="text-xs text-gray-400 mt-1">{{ item.time }} | {{ item.remark }}</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <section v-if="currentTab === 'info'" class="space-y-6">
+                <div class="bg-blue-600 text-white p-6 rounded-3xl shadow-lg">
+                    <h3 class="text-sm opacity-80 mb-2">日幣匯率換算 (1 JPY = 0.21 TWD)</h3>
+                    <div class="flex items-center justify-between">
+                        <input type="number" v-model="jpyInput" class="bg-transparent text-2xl font-bold outline-none w-1/2" placeholder="JPY">
+                        <div class="text-2xl font-bold">≈ NT$ {{ (jpyInput * 0.21).toFixed(0) }}</div>
+                    </div>
+                </div>
+                </section>
+
+            <section v-if="currentTab === 'shopping'" class="grid grid-cols-2 gap-4">
+                <div v-for="item in shoppingList" :key="item.id" class="bg-white p-2 rounded-2xl card-shadow">
+                    <div class="aspect-square bg-gray-100 rounded-xl mb-2 overflow-hidden">
+                        <img :src="item.img" class="w-full h-full object-cover">
+                    </div>
+                    <p class="text-sm font-medium px-1">{{ item.name }}</p>
+                </div>
+            </section>
+
+            <section v-if="currentTab === 'expense'">
+                <div class="text-center py-6 bg-blue-50 rounded-3xl mb-6">
+                    <p class="text-xs text-blue-400 uppercase tracking-widest">Total Expenses</p>
+                    <p class="text-3xl font-bold text-blue-600">¥ {{ totalExpense }}</p>
+                </div>
+                </section>
+
+        </main>
+
+        <button class="fixed bottom-8 right-8 w-14 h-14 hokkaido-blue text-white rounded-full shadow-2xl flex items-center justify-center z-50">
+            <i data-lucide="plus" class="w-6 h-6"></i>
+        </button>
+    </div>
+
+    <script>
+        const { createApp, ref, computed, onMounted, nextTick } = Vue;
+
+        createApp({
+            setup() {
+                const currentTab = ref('itinerary');
+                const selectedDate = ref('6');
+                const jpyInput = ref(1000);
+                
+                const tabs = [
+                    { id: 'itinerary', icon: 'map-pin' },
+                    { id: 'info', icon: 'info' },
+                    { id: 'shopping', icon: 'shopping-basket' },
+                    { id: 'expense', icon: 'wallet' }
+                ];
+
+                const dates = [
+                    { day: 'Fri', date: '6' },
+                    { day: 'Sat', date: '7' },
+                    { day: 'Sun', date: '8' },
+                    { day: 'Mon', date: '9' },
+                    { day: 'Tue', date: '10' }
+                ];
+
+                const schedule = ref([
+                    { id: 1, date: '6', name: '新千歲機場取車', type: '租車', time: '11:00 - 12:00', travelTime: 0, transportMode: 'car', remark: '記得帶日文譯本', address: 'New Chitose Airport' },
+                    { id: 2, date: '6', name: '札幌電視塔', type: '景點', time: '14:00 - 15:30', travelTime: 45, transportMode: 'car', remark: '拍照熱點', address: 'Sapporo TV Tower' }
+                ]);
+
+                const shoppingList = ref([
+                    { id: 1, name: '白色戀人', img: 'https://placehold.jp/150x150.png' }
+                ]);
+
+                const filteredSchedule = computed(() => schedule.value.filter(s => s.date === selectedDate.value));
+                const totalExpense = ref(125400);
+
+                const openGoogleMap = (address) => {
+                    window.open(`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(address)}`, '_blank');
+                };
+
+                onMounted(() => {
+                    lucide.createIcons();
+                    // 初始化拖拽
+                    const el = document.getElementById('sortable-list');
+                    if (el) Sortable.create(el, { animation: 150 });
+                });
+
+                return { currentTab, tabs, dates, selectedDate, schedule, filteredSchedule, jpyInput, shoppingList, totalExpense, openGoogleMap };
+            }
+        }).mount('#app');
+    </script>
+</body>
+</html>
